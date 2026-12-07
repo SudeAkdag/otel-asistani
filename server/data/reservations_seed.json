@@ -1,0 +1,6 @@
+[
+  {"reservation_id": "R1001", "room_id": "202", "guest_name": "Ayşe Yılmaz",  "guests": 2, "check_in": "2027-07-14", "check_out": "2027-07-20", "total_price": 19800},
+  {"reservation_id": "R1002", "room_id": "401", "guest_name": "Mehmet Kaya",  "guests": 2, "check_in": "2027-07-10", "check_out": "2027-07-17", "total_price": 42525},
+  {"reservation_id": "R1003", "room_id": "302", "guest_name": "Demir Ailesi", "guests": 5, "check_in": "2027-08-01", "check_out": "2027-08-08", "total_price": 34020},
+  {"reservation_id": "R1004", "room_id": "201", "guest_name": "Zeynep Ak",    "guests": 2, "check_in": "2027-01-15", "check_out": "2027-01-18", "total_price": 5400}
+]
