@@ -48,6 +48,19 @@ MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
 MAX_STEPS = int(os.getenv("MAX_STEPS", "8"))
 
 
+# Görev tamamlanma kontrolü: model "oluşturuluyor..." gibi bir işlemi yapacağını yazıp aracı
+# çağırmadan cevabı bitirirse görev tamamlanmamış sayılır ve model bir kez yeniden yönlendirilir.
+PENDING_ACTION = re.compile(
+    r"(oluşturuluyor|yapılıyor|işleniyor|gerçekleştiriliyor|tamamlanıyor|kontrol ediyorum|"
+    r"hesaplıyorum|oluşturuyorum|rezerve ediyorum|iptal ediyorum|lütfen bekleyin|\.\.\.|…)",
+    re.IGNORECASE,
+)
+RETRY_NOTE = (
+    "[Sistem kontrolü] Cevabında bir işlemi yapacağını belirttin ama hiçbir araç çağırmadın. "
+    "İşlem gerekiyorsa ilgili aracı ŞİMDİ çağır; gerekmiyorsa kullanıcıya nihai cevabı ver."
+)
+
+
 # Terminal renkleri
 class C:
     RESET = "\033[0m"; BOLD = "\033[1m"; DIM = "\033[2m"
@@ -78,6 +91,7 @@ Otel bilgileri (bu sorular için araç KULLANMA, doğrudan cevapla):
 6. Rezervasyon onayı:
    a) Kullanıcı oda numarasını, tarihleri, misafir adını verip "onaylıyorum" gibi açık bir onay
       ifadesi kullandıysa ve oda boşsa, ayrıca onay İSTEME; doğrudan make_reservation'ı çağır.
+      "Rezervasyon oluşturuluyor" gibi yazıp bırakma: aracı çağır ve dönen rezervasyon numarasını bildir.
    b) Kullanıcının istediği oda doluysa ve sen alternatif bir oda öneriyorsan, alternatif oda için
       kullanıcının yeni onayını almadan make_reservation'ı ASLA çağırma.
    c) Misafir adı veya onay eksikse, eksik olanı sor.
@@ -238,16 +252,25 @@ class HotelAgent:
         ve görev tamamlanana veya maksimum adım sayısına ulaşılana kadar döngü devam eder."""
         self.messages.append({"role": "user", "content": user_input})
         trace = []  # bu istekte çağrılan araçların kaydı
+        retried = False  # tamamlanma kontrolüyle yeniden yönlendirme yapıldı mı
 
         for step in range(1, MAX_STEPS + 1):
             resp = self.call_llm()
             msg = resp.choices[0].message
             tool_calls = msg.tool_calls or []
 
-            # TERMINATION: model araç çağırmadan cevap verdiyse görev tamamlandı
+            # TERMINATION: model araç çağırmadan cevap verdiyse görev tamamlanmış sayılır...
             if not tool_calls:
                 answer = (msg.content or "").strip()
                 self.messages.append({"role": "assistant", "content": answer})
+                # ...ancak model bir işlemi "yapıyorum" deyip aracı çağırmadıysa görev TAMAMLANMAMIŞTIR:
+                # model bir kez yeniden yönlendirilir (Task Completed? -> No / Retry)
+                if not retried and PENDING_ACTION.search(answer):
+                    retried = True
+                    self.log(f"{C.YELLOW}🔁 Görev tamamlanmadı: model işlemi yapacağını yazdı ama aracı "
+                             f"çağırmadı, yeniden yönlendiriliyor...{C.RESET}")
+                    self.messages.append({"role": "user", "content": RETRY_NOTE})
+                    continue
                 return {"answer": answer, "trace": trace, "steps": step, "completed": True}
 
             # Modelin düşüncesi/planı varsa göster

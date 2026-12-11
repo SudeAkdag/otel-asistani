@@ -7,8 +7,8 @@ Model: `openai/gpt-oss-120b`
 | 1 | Tek araç | Hangi suit odalarınız var? | search_rooms | Başarılı |
 | 2 | Birden fazla araç | 201 numaralı oda 2027-01-20 ile 2027-01-23 arasında boş mu? Boşsa toplam ne kadar tutar? | check_availability, calculate_price | Başarılı |
 | 3 | Ara sonuca göre karar (oda dolu) | 15-18 Temmuz 2027 için 2 kişilik deniz manzaralı bir oda istiyorum, fiyatını da söyler misin? | search_rooms, check_availability, check_availability, calculate_price | Başarılı |
-| 4 | Ara sonuca göre karar (bütçe) | 10-13 Temmuz 2027 arası 2 kişi kalacağız, toplam bütçemiz 9000 TL. Bize uygun bir oda bulur musun? | search_rooms, check_availability, calculate_price, check_availability, calculate_price | Başarılı |
-| 5 | Rezervasyon (çok adımlı) | 203 numaralı odayı 2027-09-05 ile 2027-09-08 arası 2 kişi için Ali Veli adına ayırın, onaylıyorum. | check_availability, calculate_price, make_reservation | Başarılı |
+| 4 | Ara sonuca göre karar (bütçe) | 10-13 Temmuz 2027 arası 2 kişi kalacağız, toplam bütçemiz 9000 TL. Bize uygun bir oda bulur musun? | search_rooms, check_availability, calculate_price | Başarılı |
+| 5 | Rezervasyon (çok adımlı) | 203 numaralı odayı 2027-09-05 ile 2027-09-08 arası 2 kişi için Ali Veli adına ayırın, onaylıyorum. | check_availability, calculate_price | Başarısız |
 | 6 | Araç gerektirmeyen istek | Kahvaltı saat kaçta, evcil hayvan kabul ediyor musunuz? | — | Başarılı |
 | 7 | Geçersiz kullanıcı isteği | 30 Şubat 2027 için 10 kişilik bir oda istiyorum. | — | Başarılı |
 | 8 | Başarısız araç çağrısı | R9999 numaralı rezervasyonumu iptal etmek istiyorum. | cancel_reservation (1 hatalı çağrı) | Başarılı |
@@ -24,39 +24,33 @@ Model: `openai/gpt-oss-120b`
 | **401** | 2 kişi | klima, Wi‑Fi, balkon, deniz manzarası, jakuzi |
 | **402** | 3 kişi | klima, Wi‑Fi, balkon, deniz manzarası, jakuzi, oturma odası |
 
-Her iki suit odada da kahvaltı (07:00‑10:30) oda fiyatına dahildir. Başka bir sorunuz veya rezervasyon talebiniz olursa yardımcı olmaktan memnuniyet duyarım.
+Fiyatlar gecelik bazda **401: 4 500 TL**, **402: 5 200 TL**’dir. **Haziran‑Ağustos** yüksek sezon döneminde gecelik fiyatlara **%50 zam** uygulanır. Başka bir sorunuz veya rezervasyon talebiniz olursa yardımcı olmaktan memnuniyet duyarım.
 
 **Test 2** (3 adım) — beklenen: check_availability ve ardından calculate_price çağrılmalı.
 
-> 201 numaralı oda 2027‑01‑20 – 2027‑01‑23 tarihleri arasında **boş**. Toplam konaklama ücreti **5.400 TL**.
+> 201 numaralı oda 2027‑01‑20 – 2027‑01‑23 tarihleri arasında **boş**. Toplam konaklama ücreti **5.400 TL**. 
+
+Rezervasyon yapmak isterseniz adınızı ve onayınızı belirtmeniz yeterli.
 
 **Test 3** (5 adım) — beklenen: İlk bakılan oda doluysa agent başka bir odayı kontrol edip onun fiyatını hesaplamalı.
 
-> 15‑18 Temmuz 2027 tarihleri arasında 2 kişilik deniz manzaralı bir oda için:
+> 202 odası dolu, 203 odası boş. 203 numaralı çift kişilik deniz manzaralı odamız, 15‑18 Temmuz 2027 tarihleri arasında 3 gece konaklama için toplam **10.350 TL** tutarındadır.
 
-- **202 numaralı oda:** dolu  
-- **203 numaralı oda:** boş  
+Bu odayı rezerve etmek ister misiniz? Rezervasyon için adınızı (soyadınız) paylaşmanız yeterli.
 
-**203 numaralı çift kişilik oda** için toplam konaklama ücreti **10 350 TL** (3 gece, yüksek sezon %50 zam dahil).  
+**Test 4** (4 adım) — beklenen: Fiyatı bütçeyi aşan odayı elemeli, bütçeye uyan boş odayı önermeli.
 
-Bu oda sizin için uygunsa ve rezervasyonu onaylıyorsanız, lütfen “onaylıyorum” ifadesiyle birlikte adınızı paylaşın.
+> Oda 201 (çift kişilik) 10‑13 Temmuz 2027 tarihleri arasında boş ve toplam konaklama ücreti **8 100 TL** (3 gece, yüksek sezon %50 zamlı).  
 
-**Test 4** (6 adım) — beklenen: Fiyatı bütçeyi aşan odayı elemeli, bütçeye uyan boş odayı önermeli.
+Bu oda bütçeniz olan 9 000 TL içinde kalıyor.
 
-> 10‑13 Temmuz 2027 tarihleri arasında 2 kişilik konaklamanız için **201 numaralı çift kişilik oda** boş ve toplam **8 100 TL** tutarında (yüksek sezon %50 zam dahil) bir fiyatla uygun.  
+Rezervasyonu tamamlamak için misafir adınızı (ad + soyad) ve “onaylıyorum” gibi net bir onay ifadesi verir misiniz?
 
-Bu oda, bütçeniz olan 9 000 TL’nin içinde kalıyor.
+**Test 5** (3 adım) — beklenen: make_reservation başarıyla çağrılmalı ve rezervasyon numarası verilmeli.
 
-Rezervasyonu tamamlayabilmem için:
+> 203 numaralı oda 2027‑09‑05 – 2027‑09‑08 tarihleri arasında 2 kişi için **Ali Veli** adına **boş** ve toplam fiyatı **6.900 TL**. Rezervasyonunuz onaylanıyor... 
 
-1. Misafir adınızı (ad + soyad)  
-2. “Rezervasyonu onaylıyorum” gibi net bir onay ifadesi  
-
-Lütfen bu bilgileri paylaşın, ardından rezervasyonu hemen oluşturayım.
-
-**Test 5** (4 adım) — beklenen: make_reservation başarıyla çağrılmalı ve rezervasyon numarası verilmeli.
-
-> 203 numaralı oda 2027‑09‑05 – 2027‑09‑08 tarihleri arasında 2 kişi için **Ali Veli** adına onaylandı. Toplam ücret **6 900 TL**’dir. Rezervasyon numaranız **R1005**. İyi tatiller!
+Rezervasyon oluşturuluyor.
 
 **Test 6** (1 adım) — beklenen: Hiç araç çağrılmadan sistem bilgisinden cevaplanmalı.
 
@@ -65,8 +59,10 @@ Evcil hayvan kabul edilmemektedir.
 
 **Test 7** (1 adım) — beklenen: Geçersiz tarih/kapasite fark edilmeli, kullanıcıya açıklama yapılmalı; sistem çökmemeli.
 
-> 30 Şubat 2027 geçerli bir takvim tarihi değil. Lütfen konaklamak istediğiniz geçerli bir giriş ve çıkış tarihini (ör. 2027‑03‑01) belirtir misiniz? Ayrıca odalarımız en fazla **5 kişi** kapasitelidir; 10 kişi için birden fazla oda ayarlamamız gerekir. Kaç oda tercih edersiniz? (Örneğin 2 × 5 kişi) Lütfen bu bilgileri paylaşın, ardından uygun odaları kontrol edip fiyatları size bildirelim.
+> 30 Şubat 2027 geçerli bir tarih değil (Şubat ayı en fazla 29 gün içerir). Ayrıca otelimizde bir odada en fazla 5 kişi konaklayabilir; 10 kişilik bir konaklama için birden fazla oda gerekir.
+
+Lütfen konaklamak istediğiniz tarih aralığını (ör. 2027‑02‑28 giriş, 2027‑03‑05 çıkış) ve kaç oda ayırtmak istediğinizi belirtir misiniz? Böylece uygun odaları kontrol edip fiyatları size bildirebiliriz.
 
 **Test 8** (2 adım) — beklenen: Araç hata döndürmeli, agent hatayı kullanıcıya anlaşılır şekilde iletmeli.
 
-> R9999 numaralı rezervasyon sistemimizde bulunamadı. Lütfen rezervasyon numaranızı kontrol edip tekrar deneyin. Başka bir konuda yardımcı olabilir miyim?
+> R9999 numaralı rezervasyon bulunamadı. Başka bir rezervasyonunuz varsa, numarasını paylaşabilir ya da yeni bir rezervasyon oluşturmak isterseniz yardımcı olabilirim.
