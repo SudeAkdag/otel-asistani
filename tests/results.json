@@ -3,19 +3,19 @@
     "test": 1,
     "category": "Tek araç",
     "request": "Hangi suit odalarınız var?",
-    "expected": "Yalnızca search_rooms çağrılmalı.",
+    "expected": "Yalnızca search_rooms aracı kullanılmalı.",
     "tools": [
       "search_rooms"
     ],
     "tool_errors": 0,
     "steps": 2,
-    "answer": "Mavi Koy Otel’de iki suit odamız bulunmaktadır:\n\n- **401** – Kapasite: 2 kişi, özellikler: klima, Wi‑Fi, balkon, deniz manzarası, jakuzi.  \n- **402** – Kapasite: 3 kişi, özellikler: klima, Wi‑Fi, balkon, deniz manzarası, jakuzi, oturma odası.  \n\nHer iki odada da kahvaltı (07:00‑10:30) oda fiyatına dahildir. Başka bir sorunuz olursa yardımcı olmaktan memnuniyet duyarım.",
+    "answer": "Mavi Koy Otel’de iki suit odamız bulunmaktadır:\n\n| Oda No | Kapasite | Özellikler |\n|--------|----------|------------|\n| **401** | 2 kişi | klima, Wi‑Fi, balkon, deniz manzarası, jakuzi |\n| **402** | 3 kişi | klima, Wi‑Fi, balkon, deniz manzarası, jakuzi, oturma odası |\n\nHer iki suit odada da kahvaltı (07:00‑10:30) oda fiyatına dahildir. Başka bir sorunuz veya rezervasyon talebiniz olursa yardımcı olmaktan memnuniyet duyarım.",
     "success": true,
     "trace": [
       {
         "step": 1,
         "tool": "search_rooms",
-        "args": "{\"guests\":1,\"room_type\":\"suit\"}",
+        "args": "{\"guests\":2,\"room_type\":\"suit\"}",
         "ok": true,
         "result": "{\n  \"count\": 2,\n  \"rooms\": [\n    {\n      \"room_id\": \"401\",\n      \"type\": \"suit\",\n      \"capacity\": 2,\n      \"price_per_night\": 4500,\n      \"floor\": 4,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"deniz manzarası\",\n        \"jakuzi\"\n      ]\n    },\n    {\n      \"room_id\": \"402\",\n      \"type\": \"suit\",\n      \"capacity\": 3,\n      \"price_per_night\": 5200,\n      \"floor\": 4,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"deniz manzarası\",\n        \"jakuzi\",\n        \"oturma odası\"\n      ]\n    }\n  ],\n  \"note\": \"Yüksek sezonda (Haziran-Ağustos) gecelik fiyata %50 eklenir.\"\n}"
       }
@@ -64,7 +64,7 @@
     ],
     "tool_errors": 0,
     "steps": 5,
-    "answer": "202 odası dolu, 203 odası **boş**. 203 numaralı çift kişilik, deniz manzaralı odanın 15‑18 Temmuz 2027 tarihleri arasındaki toplam konaklama ücreti **10 350 TL**’dir (3 gece, yüksek sezon %50 zam dahil).  \n\nBu odayı rezerve etmek ister misiniz? (Lütfen “evet, rezervasyon yap” şeklinde onaylayın.)",
+    "answer": "15‑18 Temmuz 2027 tarihleri arasında 2 kişilik deniz manzaralı bir oda için:\n\n- **202 numaralı oda:** dolu  \n- **203 numaralı oda:** boş  \n\n**203 numaralı çift kişilik oda** için toplam konaklama ücreti **10 350 TL** (3 gece, yüksek sezon %50 zam dahil).  \n\nBu oda sizin için uygunsa ve rezervasyonu onaylıyorsanız, lütfen “onaylıyorum” ifadesiyle birlikte adınızı paylaşın.",
     "success": true,
     "trace": [
       {
@@ -105,19 +105,21 @@
     "tools": [
       "search_rooms",
       "check_availability",
+      "calculate_price",
+      "check_availability",
       "calculate_price"
     ],
     "tool_errors": 0,
-    "steps": 4,
-    "answer": "**Oda 201** – Çift kişilik oda, 2 kişi kapasite, 3 gece (10‑13 Temmuz 2027) konaklama için **toplam 8 100 TL** (kış sezonu %50 zam dahil, indirim yok). Oda şu anda **boş**.\n\n- Giriş: 14:00, Çıkış: 12:00  \n- Kahvaltı (07:00‑10:30) oda fiyatına dahil  \n- Ücretsiz otopark, Wi‑Fi, klima, balkon  \n\nBütçeniz 9 000 TL olduğu için bu oda uygundur. Rezervasyonu onaylamak ve adınızı (soyadınızı) belirtirseniz hemen oluşturuyorum.  \n\n*Onaylıyor musunuz?*",
+    "steps": 6,
+    "answer": "10‑13 Temmuz 2027 tarihleri arasında 2 kişilik konaklamanız için **201 numaralı çift kişilik oda** boş ve toplam **8 100 TL** tutarında (yüksek sezon %50 zam dahil) bir fiyatla uygun.  \n\nBu oda, bütçeniz olan 9 000 TL’nin içinde kalıyor.\n\nRezervasyonu tamamlayabilmem için:\n\n1. Misafir adınızı (ad + soyad)  \n2. “Rezervasyonu onaylıyorum” gibi net bir onay ifadesi  \n\nLütfen bu bilgileri paylaşın, ardından rezervasyonu hemen oluşturayım.",
     "success": true,
     "trace": [
       {
         "step": 1,
         "tool": "search_rooms",
-        "args": "{\"features\":null,\"guests\":2,\"max_price_per_night\":null,\"room_type\":null}",
+        "args": "{\"guests\":2,\"max_price_per_night\":3000}",
         "ok": true,
-        "result": "{\n  \"count\": 7,\n  \"rooms\": [\n    {\n      \"room_id\": \"201\",\n      \"type\": \"çift\",\n      \"capacity\": 2,\n      \"price_per_night\": 1800,\n      \"floor\": 2,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\"\n      ]\n    },\n    {\n      \"room_id\": \"202\",\n      \"type\": \"çift\",\n      \"capacity\": 2,\n      \"price_per_night\": 2200,\n      \"floor\": 2,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"deniz manzarası\"\n      ]\n    },\n    {\n      \"room_id\": \"203\",\n      \"type\": \"çift\",\n      \"capacity\": 2,\n      \"price_per_night\": 2300,\n      \"floor\": 2,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"deniz manzarası\"\n      ]\n    },\n    {\n      \"room_id\": \"301\",\n      \"type\": \"aile\",\n      \"capacity\": 4,\n      \"price_per_night\": 3000,\n      \"floor\": 3,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"mini mutfak\"\n      ]\n    },\n    {\n      \"room_id\": \"302\",\n      \"type\": \"aile\",\n      \"capacity\": 5,\n      \"price_per_night\": 3600,\n      \"floor\": 3,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"deniz manzarası\",\n        \"mini mutfak\"\n      ]\n    },\n    {\n      \"room_id\": \"401\",\n      \"type\": \"suit\",\n      \"capacity\": 2,\n      \"price_per_night\": 4500,\n      \"floor\": 4,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"deniz manzarası\",\n        \"jakuzi\"\n      ]\n    },\n    {\n      \"room_id\": \"402\",\n      \"type\": \"suit\",\n      \"capacity\": 3,\n      \"price_per_night\": 5200,\n      \"floor\": 4,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"deniz manzarası\",\n        \"jakuzi\",\n        \"oturma odası\"\n      ]\n    }\n  ],\n  \"note\": \"Yüksek sezonda (Haziran-Ağustos) gecelik fiyata %50 eklenir.\"\n}"
+        "result": "{\n  \"count\": 4,\n  \"rooms\": [\n    {\n      \"room_id\": \"201\",\n      \"type\": \"çift\",\n      \"capacity\": 2,\n      \"price_per_night\": 1800,\n      \"floor\": 2,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\"\n      ]\n    },\n    {\n      \"room_id\": \"202\",\n      \"type\": \"çift\",\n      \"capacity\": 2,\n      \"price_per_night\": 2200,\n      \"floor\": 2,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"deniz manzarası\"\n      ]\n    },\n    {\n      \"room_id\": \"203\",\n      \"type\": \"çift\",\n      \"capacity\": 2,\n      \"price_per_night\": 2300,\n      \"floor\": 2,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"deniz manzarası\"\n      ]\n    },\n    {\n      \"room_id\": \"301\",\n      \"type\": \"aile\",\n      \"capacity\": 4,\n      \"price_per_night\": 3000,\n      \"floor\": 3,\n      \"features\": [\n        \"klima\",\n        \"wifi\",\n        \"balkon\",\n        \"mini mutfak\"\n      ]\n    }\n  ],\n  \"note\": \"Yüksek sezonda (Haziran-Ağustos) gecelik fiyata %50 eklenir.\"\n}"
       },
       {
         "step": 2,
@@ -132,6 +134,20 @@
         "args": "{\"check_in\":\"2027-07-10\",\"check_out\":\"2027-07-13\",\"room_id\":\"201\"}",
         "ok": true,
         "result": "{\n  \"room_id\": \"201\",\n  \"room_type\": \"çift\",\n  \"nights\": 3,\n  \"base_price_per_night\": 1800,\n  \"high_season_nights\": 3,\n  \"avg_price_per_night_with_season\": 2700,\n  \"subtotal\": 8100,\n  \"long_stay_discount\": 0,\n  \"total_price\": 8100,\n  \"currency\": \"TL\"\n}"
+      },
+      {
+        "step": 4,
+        "tool": "check_availability",
+        "args": "{\"check_in\":\"2027-07-10\",\"check_out\":\"2027-07-13\",\"room_id\":\"202\"}",
+        "ok": true,
+        "result": "{\n  \"room_id\": \"202\",\n  \"check_in\": \"2027-07-10\",\n  \"check_out\": \"2027-07-13\",\n  \"available\": true,\n  \"conflicting_bookings\": []\n}"
+      },
+      {
+        "step": 5,
+        "tool": "calculate_price",
+        "args": "{\"check_in\":\"2027-07-10\",\"check_out\":\"2027-07-13\",\"room_id\":\"202\"}",
+        "ok": true,
+        "result": "{\n  \"room_id\": \"202\",\n  \"room_type\": \"çift\",\n  \"nights\": 3,\n  \"base_price_per_night\": 2200,\n  \"high_season_nights\": 3,\n  \"avg_price_per_night_with_season\": 3300,\n  \"subtotal\": 9900,\n  \"long_stay_discount\": 0,\n  \"total_price\": 9900,\n  \"currency\": \"TL\"\n}"
       }
     ]
   },
@@ -147,7 +163,7 @@
     ],
     "tool_errors": 0,
     "steps": 4,
-    "answer": "Ali Veli Bey, 203 numaralı odanız 2027‑09‑05 – 2027‑09‑08 tarihleri arasında 2 kişi için onaylandı. Toplam ücret **6.900 TL**’dir. Rezervasyon numaranız **R1005**. İyi tatiller!",
+    "answer": "203 numaralı oda 2027‑09‑05 – 2027‑09‑08 tarihleri arasında 2 kişi için **Ali Veli** adına onaylandı. Toplam ücret **6 900 TL**’dir. Rezervasyon numaranız **R1005**. İyi tatiller!",
     "success": true,
     "trace": [
       {
@@ -181,7 +197,7 @@
     "tools": [],
     "tool_errors": 0,
     "steps": 1,
-    "answer": "Kahvaltı saat 07:00‑10:30 arasındadır ve odanın fiyatına dahildir.  \nEvcil hayvan kabul edilmemektedir.",
+    "answer": "Kahvaltı saat 07:00 – 10:30 arasındadır.  \nEvcil hayvan kabul edilmemektedir.",
     "success": true,
     "trace": []
   },
@@ -193,7 +209,7 @@
     "tools": [],
     "tool_errors": 0,
     "steps": 1,
-    "answer": "30 Şubat 2027 geçerli bir tarih değil; Şubat ayı en fazla 28 (ve artık yıl ise 29) gün içerir. Ayrıca bir odada en fazla 5 kişi konaklayabilir. 10 kişilik konaklamayı tek bir odada sağlayamıyoruz. Lütfen:\n\n1. **Konaklamak istediğiniz tarihleri** (giriş ve çıkış tarihlerini) geçerli bir takvim gününe göre belirtin.  \n2. **Kişi sayısını** (her oda için 1‑5 arası) ya da kaç oda istediğinizi söyleyin.\n\nBu bilgileri paylaşırsanız uygun odaları kontrol edip fiyatları hesaplayabiliriz.",
+    "answer": "30 Şubat 2027 geçerli bir takvim tarihi değil. Lütfen konaklamak istediğiniz geçerli bir giriş ve çıkış tarihini (ör. 2027‑03‑01) belirtir misiniz? Ayrıca odalarımız en fazla **5 kişi** kapasitelidir; 10 kişi için birden fazla oda ayarlamamız gerekir. Kaç oda tercih edersiniz? (Örneğin 2 × 5 kişi) Lütfen bu bilgileri paylaşın, ardından uygun odaları kontrol edip fiyatları size bildirelim.",
     "success": true,
     "trace": []
   },
@@ -207,7 +223,7 @@
     ],
     "tool_errors": 1,
     "steps": 2,
-    "answer": "Üzgünüm, “R9999” numaralı rezervasyon sistemimizde bulunamadı. Lütfen rezervasyon numaranızı bir kez daha kontrol edip doğru numarayla tekrar deneyin. Başka bir konuda yardımcı olabilir miyim?",
+    "answer": "R9999 numaralı rezervasyon sistemimizde bulunamadı. Lütfen rezervasyon numaranızı kontrol edip tekrar deneyin. Başka bir konuda yardımcı olabilir miyim?",
     "success": true,
     "trace": [
       {
