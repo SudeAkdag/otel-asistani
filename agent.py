@@ -31,6 +31,9 @@ from openai import APIConnectionError, BadRequestError, OpenAI, RateLimitError
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+# Proje dizinleri ve yapılandırma bilgileri belirlenir.
+# API anahtarı ve model ayarları .env dosyasından okunur.
+
 ROOT = Path(__file__).parent
 SERVER_PATH = ROOT / "server" / "hotel_server.py"
 DATA_DIR = ROOT / "server" / "data"
@@ -40,7 +43,9 @@ load_dotenv(ROOT / ".env")
 API_KEY = os.getenv("LLM_API_KEY", "")
 BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
 MODEL = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
-MAX_STEPS = int(os.getenv("MAX_STEPS", "8"))
+
+# MAX_STEPS, agent'ın bir kullanıcı isteğinde yapabileceği maksimum araç çağrısı döngüsünü sınırlar.
+MAX_STEPS = int(os.getenv("MAX_STEPS", "8")) 
 
 
 # Terminal renkleri
@@ -48,7 +53,8 @@ class C:
     RESET = "\033[0m"; BOLD = "\033[1m"; DIM = "\033[2m"
     BLUE = "\033[94m"; GREEN = "\033[92m"; YELLOW = "\033[93m"; RED = "\033[91m"; CYAN = "\033[96m"
 
-
+# LLM'in rolünü, otel hakkındaki bilgileri ve çalışma kurallarını belirleyen sistem talimatları.
+# Modelin araçları hangi durumlarda kullanacağı ve rezervasyon işlemlerinde nasıl davranacağı tanımlanır.
 SYSTEM_PROMPT = f"""Sen "Mavi Koy Otel"in rezervasyon asistanısın. Bugünün tarihi: {date.today().isoformat()}.
 
 Otel bilgileri (bu sorular için araç KULLANMA, doğrudan cevapla):
@@ -64,9 +70,8 @@ Otel bilgileri (bu sorular için araç KULLANMA, doğrudan cevapla):
    calculate_price aracını kullan. Bütçe sorulduğunda da adayların fiyatını bu araçla hesapla.
 3. Tarihleri YYYY-AA-GG formatına çevir. Yıl belirtilmemişse en yakın gelecekteki tarihi kullan.
 4. Oda önerirken ADIM ADIM ilerle: önce check_availability ile odanın boş olduğunu doğrula,
-   fiyatı (calculate_price) yalnızca boş olduğu doğrulanan oda için hesapla. Bir oda doluysa veya fiyat kullanıcının bütçesini aşıyorsa pes etme: uygun başka odaları
-   kontrol et (gerekirse yeniden ara) ve alternatif öner.
-5. make_reservation'ı yalnızca kullanıcı misafir adını verip rezervasyonu açıkça onayladıysa çağır.
+   fiyatı (calculate_price) YALNIZCA boş olduğu doğrulanan oda için hesapla (boşluğu doğrulanmamış odanın fiyatını asla hesaplama). Bir oda doluysa, bütçeyi aşıyorsa veya kişi sayısı tek odaya sığmayıp birden fazla oda gerektiriyorsa en fazla 2 alternatif oda/kombinasyon kontrol edip en uygun seçeneği sun; tüm odaları tek tek deneme.
+5. make_reservation'ı yalnızca kullanıcı misafir adını verip o spesifik oda numarası ve tarihler için rezervasyonu açıkça onayladıysa çağır. Kullanıcının istediği oda doluysa alternatif bir odayı kullanıcının yeni ve açık onayı olmadan ASLA rezerve etme; önce alternatif odayı ve fiyatını sunup onay iste.
 6. Bir araç hata döndürürse hatayı oku: düzeltilebilir bir girdi hatasıysa düzeltip tekrar dene,
    değilse kullanıcıya nedenini anlaşılır şekilde açıkla.
 7. Nihai cevabı Türkçe, kısa ve net yaz; fiyatları TL olarak belirt. Önerdiğin odanın numarasını
@@ -81,7 +86,7 @@ def clean_schema(schema: dict) -> dict:
         return schema
     out = {}
     for key, val in schema.items():
-        if key == "title":
+        if key == "title":        # API tarafından ihtiyaç duyulmayan title alanı şemadan çıkarılır
             continue
         if key == "properties":
             out[key] = {k: clean_schema(v) for k, v in val.items()}
@@ -89,9 +94,10 @@ def clean_schema(schema: dict) -> dict:
             out[key] = clean_schema(val)
         else:
             out[key] = val
+
     # Optional alanlar: anyOf [{type: X}, {type: null}]  ->  {type: [X, "null"]}
     # (null'a izin veriyoruz; bazı modeller boş parametreyi null olarak gönderiyor)
-    if "anyOf" in out:
+    if "anyOf" in out: 
         non_null = [s for s in out["anyOf"] if s.get("type") != "null"]
         if len(non_null) == 1:
             merged = {k: v for k, v in out.items() if k != "anyOf"}
@@ -104,7 +110,8 @@ def clean_schema(schema: dict) -> dict:
         del out["default"]
     return out
 
-
+""" MCP sunucusundan keşfedilen araçlar, OpenAI uyumlu function calling formatına dönüştürülür. 
+Böylece LLM bu araçları tanıyabilir ve gerektiğinde çağırabilir """
 def mcp_tools_to_openai(tools) -> list[dict]:
     return [
         {
@@ -118,6 +125,8 @@ def mcp_tools_to_openai(tools) -> list[dict]:
         for t in tools
     ]
 
+""" Araç sonuçlarının terminalde daha okunabilir gösterilmesini sağlar.
+ Uzun sonuçlar belirlenen karakter sınırına göre kısaltılır """
 
 def short(text: str, limit: int = 400) -> str:
     try:  # JSON sonuçları terminalde tek satır ve sade göster
@@ -128,21 +137,24 @@ def short(text: str, limit: int = 400) -> str:
 
 
 # ------------------------------------------------------------------ agent
+# MCP sunucusu ile LLM arasındaki iletişimi yöneten ana agent sınıfıdır
 class HotelAgent:
     def __init__(self, verbose: bool = True):
         self.verbose = verbose
         self.llm = OpenAI(api_key=API_KEY or "ollama", base_url=BASE_URL)
         self.session: ClientSession | None = None
         self.tools: list[dict] = []
+        # Sohbet geçmişi tutulur.
         self.messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]  # STATE
-        self._stack = AsyncExitStack()
+        self._stack = AsyncExitStack()  # Asenkron bağlantıların ve kaynakların güvenli şekilde yönetilmesini sağlar.
 
     def log(self, text: str = ""):
         if self.verbose:
             print(text)
 
     # ---- MCP bağlantısı ve araç keşfi
-    async def connect(self):
+
+    async def connect(self):    # MCP sunucusuna stdio üzerinden bağlantı kurar.
         LOG_DIR.mkdir(exist_ok=True)
         errlog = self._stack.enter_context(open(LOG_DIR / "server.log", "a", encoding="utf-8"))
         params = StdioServerParameters(command=sys.executable, args=[str(SERVER_PATH)])
@@ -171,7 +183,7 @@ class HotelAgent:
                     tool_choice="auto",
                     temperature=0.1,
                 )
-            except RateLimitError as e:
+            except RateLimitError as e:  # API istek sınırına ulaşıldığında belirtilen süre kadar beklenir ve tekrar denenir.
                 wait = 5 * attempt
                 try:
                     wait = int(float(e.response.headers.get("retry-after", wait)))
@@ -179,8 +191,8 @@ class HotelAgent:
                     pass
                 self.log(f"{C.YELLOW}⏳ Hız sınırına takıldı, {wait} sn bekleniyor...{C.RESET}")
                 time.sleep(wait)
-            except BadRequestError as e:
-                # Bazı modeller bozuk biçimli araç çağrısı üretebilir (Groq: tool_use_failed).
+            except BadRequestError as e:       
+                # Modelin hatalı biçimde araç çağrısı oluşturması durumunda yeniden deneme yapılı
                 if ("tool_use_failed" in str(e) or "validation failed" in str(e)) and attempt < 3:
                     self.log(f"{C.YELLOW}⚠️  Model hatalı biçimde araç çağırdı, tekrar deneniyor...{C.RESET}")
                     continue
@@ -193,8 +205,10 @@ class HotelAgent:
         raise RuntimeError("LLM 3 denemede de yanıt vermedi.")
 
     # ---- MCP araç çağrısı
+    # LLM tarafından seçilen MCP aracını çalıştırır.
     async def run_tool(self, name: str, raw_args: str) -> tuple[str, bool]:
-        """Aracı MCP üzerinden çalıştırır. (sonuç_metni, başarılı_mı) döndürür."""
+
+        # Çağrılmak istenen aracın keşfedilen araçlar arasında bulunup bulunmadığı kontrol edilir.
         known = {t["function"]["name"] for t in self.tools}
         if name not in known:
             return f"HATA: '{name}' adında bir araç yok. Mevcut araçlar: {', '.join(sorted(known))}", False
@@ -210,6 +224,11 @@ class HotelAgent:
         return (f"HATA: {text}" if result.isError else text), not result.isError
 
     # ---- AGENT LOOP
+    """ # Kullanıcı isteğini LLM ve MCP araçları arasında çok adımlı bir döngüyle işler.
+    Modelin araç çağrıları gerçekleştirilir, sonuçlar sohbet geçmişine eklenir 
+    ve görev tamamlanana veya maksimum adım sayısına ulaşılana kadar döngü devam eder.
+    """
+
     async def handle(self, user_input: str) -> dict:
         """Tek bir kullanıcı isteğini, görev tamamlanana kadar çok adımlı döngüyle işler."""
         self.messages.append({"role": "user", "content": user_input})
@@ -259,7 +278,8 @@ class HotelAgent:
 def reset_data():
     shutil.copy(DATA_DIR / "reservations_seed.json", DATA_DIR / "reservations.json")
 
-
+""" Yapılandırmaları kontrol eder, MCP bağlantısını başlatır ve kullanıcıdan
+ gelen mesajları agent'a ileterek etkileşimli sohbeti yürütür."""
 async def main():
     if "--reset" in sys.argv:
         reset_data()

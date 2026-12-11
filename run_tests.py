@@ -12,13 +12,13 @@ from pathlib import Path
 
 from agent import MODEL, SYSTEM_PROMPT, HotelAgent, reset_data
 
-OUT_DIR = Path(__file__).parent / "tests"
+OUT_DIR = Path(__file__).parent / "tests"  
 
-
+# Bir test sırasında agent tarafından çağrılan araçların isimlerini döndürür
 def tools_of(r):
     return [t["tool"] for t in r["trace"]]
 
-
+# Test sırasında herhangi bir aracın hata verip vermediğini kontrol eder
 def has_error(r):
     return any(not t["ok"] for t in r["trace"])
 
@@ -79,9 +79,9 @@ SCENARIOS = [
 async def main():
     reset_data()
     OUT_DIR.mkdir(exist_ok=True)
-    agent = HotelAgent(verbose=True)
-    await agent.connect()
-    results = []
+    agent = HotelAgent(verbose=True)       # MCP sunucusuna bağlanacak otel asistanı nesnesini oluşturur
+    await agent.connect()     # Agent ile MCP sunucusu arasındaki bağlantıyı başlatır
+    results = []  
     try:
         for i, (category, request, check, expected) in enumerate(SCENARIOS, 1):
             print(f"\n{'=' * 70}\nTEST {i} - {category}\nKullanıcı: {request}\n{'-' * 70}")
@@ -100,7 +100,7 @@ async def main():
             })
             time.sleep(3)  # ücretsiz katmanın dakika başı sınırına takılmamak için
     finally:
-        await agent.close()
+        await agent.close()  # Testler tamamlandığında veya hata oluştuğunda .MCP bağlantısını güvenli şekilde kapatır
         reset_data()
 
     (OUT_DIR / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")

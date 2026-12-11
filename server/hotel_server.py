@@ -17,22 +17,22 @@ import shutil
 from datetime import date, datetime
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import FastMCP  #MCP sunucusunu oluşturmmak ve araçları tanımlamak için kullanılır 
 from mcp.server.fastmcp.exceptions import ToolError
 
 DATA_DIR = Path(__file__).parent / "data"
-ROOMS_FILE = DATA_DIR / "rooms.json"
-RES_FILE = DATA_DIR / "reservations.json"
-RES_SEED = DATA_DIR / "reservations_seed.json"
+ROOMS_FILE = DATA_DIR / "rooms.json"       #oteldeki oda bilgilerinin tutulduğu JSON 
+RES_FILE = DATA_DIR / "reservations.json"  #gerçek rezervasyon kayıtlarının tutulduğu JSON
+RES_SEED = DATA_DIR / "reservations_seed.json"  #ilk çalıştırmada kullanılacak örnek rezervasyon verilerini içeren JSON
 
 VALID_TYPES = ["tek", "çift", "aile", "suit"]
-HIGH_SEASON_MONTHS = {6, 7, 8}       # Haziran-Ağustos
+HIGH_SEASON_MONTHS = {6, 7, 8}       # Haziran-Ağustos arası yüksek sezonda oda fiyatlarına uygulanacak zam
 HIGH_SEASON_MULTIPLIER = 1.5
 LONG_STAY_NIGHTS = 7
 LONG_STAY_DISCOUNT = 0.10
 MAX_NIGHTS = 30
 
-mcp = FastMCP("otel-asistani")
+mcp = FastMCP("otel-asistani")  #otel-asistanı adında MCP sunucusu oluşturulur
 
 
 # ----------------------------------------------------------------- yardımcılar
@@ -43,36 +43,47 @@ def _norm(text: str) -> str:
 
 
 def _load_rooms() -> list[dict]:
+    """Oda bilgilerini JSON dosyasından okuyarak Python listesi olarak döndürür."""
     return json.loads(ROOMS_FILE.read_text(encoding="utf-8"))
 
 
 def _load_reservations() -> list[dict]:
+    """Rezervasyon dosyası henüz oluşturulmamışsa başlangıç verileri kopyalanır."""
     if not RES_FILE.exists():
         shutil.copy(RES_SEED, RES_FILE)
+
+    """Rezervasyon kayıtları JSON dosyasından okunarak liste halinde döndürülür."""    
     return json.loads(RES_FILE.read_text(encoding="utf-8"))
 
 
 def _save_reservations(items: list[dict]) -> None:
+    """ Güncel rezervasyon listesi JSON formatında dosyaya kaydedilir."""
     RES_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def _get_room(room_id: str) -> dict:
+    # Verilen oda numarasına karşılık gelen oda bilgisi aranır
     for r in _load_rooms():
         if r["room_id"] == str(room_id).strip():
             return r
+
+    # Oda bulunamazsa geçerli oda numaralarıyla birlikte hata oluşturulur.    
     ids = ", ".join(r["room_id"] for r in _load_rooms())
     raise ToolError(f"'{room_id}' numaralı oda bulunamadı. Geçerli oda numaraları: {ids}")
 
 
 def _parse_dates(check_in: str, check_out: str) -> tuple[date, date]:
     try:
+        # girilen tarihleri YYYY-AA-GG formatından tarih nesnesine dönüştürür
         d_in = datetime.strptime(check_in, "%Y-%m-%d").date()
         d_out = datetime.strptime(check_out, "%Y-%m-%d").date()
     except ValueError:
+        # tarih formatı yanlışsa veya gerçek bir tarih değilse hata döndürülür
         raise ToolError(
             f"Geçersiz tarih: '{check_in}' / '{check_out}'. Tarihler gerçek bir gün olmalı "
             "ve YYYY-AA-GG formatında verilmeli (ör. 2027-07-15)."
         )
+    # geçmiş bir tarih için rezervasyon yapılmasını engeller.
     if d_in < date.today():
         raise ToolError(f"Giriş tarihi ({d_in}) geçmişte olamaz. Bugün: {date.today()}")
     if d_out <= d_in:
@@ -83,6 +94,7 @@ def _parse_dates(check_in: str, check_out: str) -> tuple[date, date]:
 
 
 def _conflicts(room_id: str, d_in: date, d_out: date) -> list[dict]:
+     # Aynı oda için tarihleri çakışan mevcut rezervasyonları tutar
     out = []
     for r in _load_reservations():
         if r["room_id"] != room_id:
@@ -91,11 +103,15 @@ def _conflicts(room_id: str, d_in: date, d_out: date) -> list[dict]:
         r_out = date.fromisoformat(r["check_out"])
         if d_in < r_out and r_in < d_out:  # aralıklar çakışıyor
             out.append({"check_in": r["check_in"], "check_out": r["check_out"]})
+
+    # Çakışan rezervasyonlar listesi döndürülür
     return out
 
 
 def _price(room: dict, d_in: date, d_out: date) -> dict:
+ # Giriş ve çıkış tarihleri arasındaki toplam gece sayısı hesaplanır.
     nights = (d_out - d_in).days
+
     subtotal = 0.0
     high_nights = 0
     for i in range(nights):
@@ -106,6 +122,8 @@ def _price(room: dict, d_in: date, d_out: date) -> dict:
             high_nights += 1
         subtotal += nightly
     discount = subtotal * LONG_STAY_DISCOUNT if nights >= LONG_STAY_NIGHTS else 0.0
+
+    # Hesaplanan fiyat bilgileri sözlük olarak döndürülür
     return {
         "nights": nights,
         "base_price_per_night": room["price_per_night"],
@@ -128,28 +146,30 @@ def search_rooms(
 ) -> dict:
     """Kişi sayısına ve isteğe bağlı kriterlere uyan odaları listeler.
     Tarihe göre doluluk KONTROL ETMEZ; bunun için check_availability kullanılmalı.
-
-    Args:
-        guests: Konaklayacak kişi sayısı (1-5).
-        room_type: Oda tipi: 'tek', 'çift', 'aile' veya 'suit'. Boş bırakılırsa tüm tipler.
-        max_price_per_night: Gecelik baz fiyat üst sınırı (TL, sezon zammı hariç).
-        features: İstenen özellikler, ör. ['deniz manzarası', 'balkon', 'jakuzi', 'mini mutfak'].
     """
+     # Kişi sayısının geçerli olup olmadığı kontrol edilir.
     if not isinstance(guests, int) or guests < 1:
         raise ToolError("Kişi sayısı en az 1 olmalı.")
+
+    # Oteldeki oda bilgileri yüklenir ve maksimum oda kapasitesi belirlenir.
     rooms = _load_rooms()
     max_cap = max(r["capacity"] for r in rooms)
+
+    # İstenen kişi sayısı otelin maksimum kapasitesini aşıyorsa hata döndürülür
     if guests > max_cap:
         raise ToolError(
             f"Otelde en fazla {max_cap} kişilik oda var; {guests} kişi tek odaya sığmaz. "
             "Misafirler birden fazla odaya bölünebilir."
         )
+    
+    # Kullanıcı oda tipi belirtmişse geçerli oda tiplerinden biri olduğu kontrol edilir
     if room_type:
         if _norm(room_type) not in [_norm(t) for t in VALID_TYPES]:
             raise ToolError(f"Geçersiz oda tipi '{room_type}'. Geçerli tipler: {', '.join(VALID_TYPES)}")
 
     wanted = [_norm(f) for f in (features or [])]
     results = []
+    # Tüm odalar kullanıcının belirttiği kriterlere göre filtrelenir.
     for r in rooms:
         if r["capacity"] < guests:
             continue
@@ -162,6 +182,7 @@ def search_rooms(
             continue
         results.append(r)
 
+    # Bulunan oda sayısı, oda bilgileri ve sezon fiyatlandırma notu döndürülür.
     return {
         "count": len(results),
         "rooms": results,
@@ -178,9 +199,12 @@ def check_availability(room_id: str, check_in: str, check_out: str) -> dict:
         check_in: Giriş tarihi, YYYY-AA-GG.
         check_out: Çıkış tarihi, YYYY-AA-GG.
     """
+    # Verilen oda numarasına ait oda bilgileri alınır.
     room = _get_room(room_id)
     d_in, d_out = _parse_dates(check_in, check_out)
     conflicts = _conflicts(room["room_id"], d_in, d_out)
+
+     # Odanın müsaitlik durumu ve varsa çakışan rezervasyonlar döndürülür.
     return {
         "room_id": room["room_id"],
         "check_in": check_in,
@@ -193,14 +217,9 @@ def check_availability(room_id: str, check_in: str, check_out: str) -> dict:
 @mcp.tool()
 def calculate_price(room_id: str, check_in: str, check_out: str) -> dict:
     """Bir oda için toplam konaklama ücretini hesaplar.
-    Kurallar: Haziran-Ağustos geceleri %50 zamlı; 7 gece ve üzeri konaklamada toplamdan %10 indirim.
+    Kurallar: Haziran-Ağustos geceleri %50 zamlı; 7 gece ve üzeri konaklamada toplamdan %10 indirim. """
 
-    Args:
-        room_id: Oda numarası, ör. '202'.
-        check_in: Giriş tarihi, YYYY-AA-GG.
-        check_out: Çıkış tarihi, YYYY-AA-GG.
-    """
-    room = _get_room(room_id)
+    room = _get_room(room_id)   # Fiyatı hesaplanacak odaya ait bilgiler alınır.
     d_in, d_out = _parse_dates(check_in, check_out)
     return {"room_id": room["room_id"], "room_type": room["type"], **_price(room, d_in, d_out)}
 
@@ -208,14 +227,8 @@ def calculate_price(room_id: str, check_in: str, check_out: str) -> dict:
 @mcp.tool()
 def make_reservation(room_id: str, check_in: str, check_out: str, guest_name: str, guests: int) -> dict:
     """Rezervasyon oluşturur. Oda dolu veya kapasite yetersizse hata döner.
-    Yalnızca kullanıcı rezervasyonu açıkça onayladıktan sonra çağrılmalıdır.
+    Yalnızca kullanıcı bu spesifik oda numarası için açık onay verdikten sonra çağrılmalıdır; dolu odanın yerine alternatif oda için otomatik çağrılmaz.
 
-    Args:
-        room_id: Oda numarası.
-        check_in: Giriş tarihi, YYYY-AA-GG.
-        check_out: Çıkış tarihi, YYYY-AA-GG.
-        guest_name: Rezervasyonu yapan kişinin adı soyadı.
-        guests: Kişi sayısı.
     """
     room = _get_room(room_id)
     d_in, d_out = _parse_dates(check_in, check_out)
@@ -227,8 +240,12 @@ def make_reservation(room_id: str, check_in: str, check_out: str, guest_name: st
         raise ToolError(f"Oda {room['room_id']} bu tarihlerde dolu; rezervasyon yapılamadı.")
 
     items = _load_reservations()
+
+    # Mevcut rezervasyon numaralarına göre yeni ve benzersiz bir rezervasyon numarası oluşturulur.
     new_id = f"R{max(int(r['reservation_id'][1:]) for r in items) + 1}" if items else "R1001"
     price = _price(room, d_in, d_out)
+
+    # Yeni rezervasyona ait bilgiler bir sözlük içerisinde hazırlanır.
     rec = {
         "reservation_id": new_id,
         "room_id": room["room_id"],
@@ -238,8 +255,8 @@ def make_reservation(room_id: str, check_in: str, check_out: str, guest_name: st
         "check_out": check_out,
         "total_price": price["total_price"],
     }
-    items.append(rec)
-    _save_reservations(items)
+    items.append(rec)       # Yeni rezervasyon mevcut kayıt listesine eklenir.
+    _save_reservations(items)  # Güncellenen rezervasyon listesi JSON dosyasına kaydedilir.
     return {"status": "onaylandı", **rec, "currency": "TL"}
 
 
@@ -252,12 +269,14 @@ def cancel_reservation(reservation_id: str) -> dict:
     """
     items = _load_reservations()
     rid = reservation_id.strip().upper()
+
+    # Girilen numarayla eşleşen rezervasyon kaydı aranır.
     for r in items:
         if r["reservation_id"] == rid:
             items.remove(r)
             _save_reservations(items)
             return {"status": "iptal edildi", **r}
-    raise ToolError(f"'{reservation_id}' numaralı rezervasyon bulunamadı.")
+    raise ToolError(f"'{reservation_id}' numaralı rezervasyon bulunamadı.") 
 
 
 if __name__ == "__main__":
