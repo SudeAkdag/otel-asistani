@@ -39,6 +39,7 @@ cp .env.example .env      # Windows: copy .env.example .env
 ```
 
 `.env` içine https://console.groq.com/keys adresinden alınan ücretsiz anahtarı yazın.
+Proje `openai/gpt-oss-120b` modeliyle (Groq) test edilmiştir.
 
 ## Çalıştırma
 
@@ -49,7 +50,12 @@ python run_tests.py        # 8 test senaryosunu çalıştırır → tests/result
 ```
 
 MCP sunucusu agent tarafından otomatik başlatılır (stdio). Sunucuyu ayrıca MCP Inspector ile
-denemek için: `mcp dev server/hotel_server.py`
+denemek için (isteğe bağlı, Node.js gerektirir):
+
+```bash
+pip install "mcp[cli]"
+mcp dev server/hotel_server.py
+```
 
 ## Örnek istekler
 
